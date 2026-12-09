@@ -1,0 +1,93 @@
+.dodge-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--df-height, 180px);
+  user-select: none;
+  touch-action: none;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 201, 0, 0.2);
+  overflow: hidden;
+}
+
+.dodge-field__mover {
+  position: absolute;
+  will-change: transform;
+  z-index: 5;
+  cursor: pointer;
+}
+
+.dodge-field__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1.4rem;
+  border-radius: 9999px;
+  background: #141722;
+  color: #FFC900;
+  border: 1.5px solid rgba(255, 201, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(255, 201, 0, 0.15);
+  cursor: pointer;
+  font-family: var(--font-display, inherit);
+  font-weight: 800;
+  font-size: 0.88rem;
+  letter-spacing: 0.02em;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+}
+
+.dodge-field__mover[data-fled='true'] .dodge-field__pill {
+  border-color: #ff5f56;
+  color: #ff5f56;
+  box-shadow: 0 0 20px rgba(255, 95, 86, 0.4);
+}
+
+.dodge-field__mover[data-relented='true'] .dodge-field__pill,
+.dodge-field__mover[data-caught='true'] .dodge-field__pill {
+  background: #FFC900;
+  color: #08090B;
+  border-color: #FFC900;
+  box-shadow: 0 0 30px rgba(255, 201, 0, 0.6);
+  transform: scale(1.06);
+}
+
+.dodge-field__labels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dodge-field__label {
+  display: none;
+}
+
+.dodge-field__label[data-active='true'] {
+  display: inline-block;
+  animation: df-fade 0.2s ease;
+}
+
+@keyframes df-fade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dodge-field__notice {
+  position: absolute;
+  bottom: 8px;
+  font-size: 0.72rem;
+  font-family: var(--font-mono, monospace);
+  color: rgba(245, 243, 239, 0.45);
+  margin: 0;
+  pointer-events: none;
+}
+
