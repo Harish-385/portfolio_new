@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDownRight,
   ArrowUpRight,
   Bot,
+  CheckCircle2,
   Code2,
   ExternalLink,
   Mail,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import SlingButton from './SlingButton';
 import TargetCursor from './TargetCursor';
+import { playSuccess } from '../utils/audio';
 
 const EMAIL = 'harish9123456@gmail.com';
 const TOPICS = [
@@ -71,6 +74,13 @@ export default function ContactSection() {
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
   const [errorMsg, setErrorMsg] = useState('');
+  const [sentToast, setSentToast] = useState(false);
+
+  useEffect(() => {
+    if (!sentToast) return;
+    const timer = setTimeout(() => setSentToast(false), 4500);
+    return () => clearTimeout(timer);
+  }, [sentToast]);
 
   useEffect(() => {
     const handleOpenComposer = () => setEmailModalOpen(true);
@@ -103,36 +113,50 @@ export default function ContactSection() {
 
   const handleSubmitEmail = async (e) => {
     e.preventDefault();
-    if (!senderEmail.trim() || !message.trim()) return;
+    const cleanEmail = senderEmail.trim();
+    const cleanMessage = message.trim();
+    if (!cleanEmail || !cleanMessage) return;
 
     setStatus('sending');
     setErrorMsg('');
     try {
+      const formData = new FormData();
+      formData.append('email', cleanEmail);
+      formData.append('_replyto', cleanEmail);
+      formData.append('_subject', `[Portfolio · ${selectedTopic}] Message from ${cleanEmail}`);
+      formData.append('topic', selectedTopic);
+      formData.append('message', cleanMessage);
+      formData.append('_captcha', 'false');
+      formData.append('_template', 'table');
+
       const res = await fetch(`https://formsubmit.co/ajax/${EMAIL}`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Accept: 'application/json'
         },
-        body: JSON.stringify({
-          email: senderEmail.trim(),
-          _subject: `[Portfolio · ${selectedTopic}] Message from ${senderEmail.trim()}`,
-          topic: selectedTopic,
-          message: message.trim()
-        })
+        body: formData
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && (data.success === 'true' || data.success === true || !data.error)) {
+      const isSuccess = res.ok && (data.success === 'true' || data.success === true);
+
+      if (isSuccess) {
         setStatus('sent');
+        setSentToast(true);
+        playSuccess();
         setSenderEmail('');
         setMessage('');
       } else {
         setStatus('error');
-        setErrorMsg('Direct relay could not deliver right now. Use "Open in Gmail" on the right.');
+        const msgText = String(data.message || '');
+        if (/activat/i.test(msgText)) {
+          setErrorMsg(`One-time activation needed in ${EMAIL} inbox. Meanwhile, use "Mail App" or "Open in Gmail" below.`);
+        } else {
+          setErrorMsg('Direct relay could not deliver right now. Use "Mail App" or "Open in Gmail" below.');
+        }
       }
     } catch {
       setStatus('error');
-      setErrorMsg('Network unavailable for direct relay. Use "Open in Gmail" or copy the address.');
+      setErrorMsg('Network unavailable for direct relay. Use "Mail App" or "Open in Gmail" below.');
     }
   };
 
@@ -491,6 +515,38 @@ export default function ContactSection() {
           border: 1px solid rgba(239, 68, 68, 0.3);
           color: #fca5a5;
           font-size: 0.78rem;
+          line-height: 1.45;
+        }
+        .email-alt-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 1rem;
+          flex-wrap: wrap;
+        }
+        @keyframes emailToastIn {
+          from { opacity: 0; transform: translate(-50%, -10px) scale(0.97); }
+          to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        }
+        .email-sent-toast {
+          position: fixed;
+          top: 5.25rem;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 100001;
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          padding: 0.8rem 1.15rem;
+          border-radius: 14px;
+          background: #0C0E14;
+          border: 1px solid rgba(255, 201, 0, 0.55);
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+          color: #F5F3EF;
+          font-family: 'Outfit', sans-serif;
+          animation: emailToastIn 200ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .email-sent-toast { animation: none; }
         }
 
         @media (max-width: 760px) {
@@ -693,16 +749,27 @@ export default function ContactSection() {
                       <span>{status === 'sending' ? 'Sending...' : 'Send Note'}</span>
                     </button>
 
-                    <a
-                      href={gmailUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="email-alt-link cursor-target"
-                      data-cursor-label="Gmail"
-                    >
-                      <span>Open in Gmail</span>
-                      <ExternalLink size={14} />
-                    </a>
+                    <div className="email-alt-actions">
+                      <a
+                        href={mailtoUrl}
+                        className="email-alt-link cursor-target"
+                        data-cursor-label="Mail"
+                      >
+                        <Mail size={14} />
+                        <span>Mail App</span>
+                      </a>
+
+                      <a
+                        href={gmailUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="email-alt-link cursor-target"
+                        data-cursor-label="Gmail"
+                      >
+                        <span>Open in Gmail</span>
+                        <ExternalLink size={14} />
+                      </a>
+                    </div>
                   </div>
                 </form>
               )}
@@ -710,6 +777,39 @@ export default function ContactSection() {
           </div>
         </div>
       )}
+
+      {sentToast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="email-sent-toast" role="status" aria-live="polite">
+            <CheckCircle2 size={18} color="#FFC900" aria-hidden="true" />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+              <span style={{ fontSize: '0.86rem', fontWeight: 800, color: '#F5F3EF' }}>
+                Message sent!
+              </span>
+              <span style={{ fontSize: '0.75rem', color: 'rgba(245, 243, 239, 0.7)' }}>
+                Delivered to {EMAIL}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSentToast(false)}
+              aria-label="Dismiss notification"
+              style={{
+                marginLeft: '0.4rem',
+                background: 'transparent',
+                border: 'none',
+                color: 'rgba(245, 243, 239, 0.6)',
+                cursor: 'pointer',
+                display: 'flex',
+                padding: '2px'
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
